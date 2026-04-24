@@ -26,9 +26,7 @@ export async function POST(request: Request) {
     const razorpay = getRazorpay();
 
     // Cancel subscription in Razorpay
-    await razorpay.subscriptions.cancel(subscription.razorpay_subscription_id, {
-      cancel_at_cycle_end: 1, // Cancel at the end of current cycle (graceful cancellation)
-    });
+    await razorpay.subscriptions.cancel(subscription.razorpay_subscription_id, true);
 
     // Update subscription status in database
     await supabase
