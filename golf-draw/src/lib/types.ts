@@ -12,6 +12,7 @@ export interface Profile {
   avatar_url: string | null;
   role: UserRole;
   stripe_customer_id: string | null;
+  razorpay_customer_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -21,6 +22,8 @@ export interface Subscription {
   user_id: string;
   stripe_subscription_id: string | null;
   stripe_price_id: string | null;
+  razorpay_subscription_id: string | null;
+  razorpay_plan_id: string | null;
   plan: SubscriptionPlan;
   status: SubscriptionStatus;
   current_period_start: string | null;

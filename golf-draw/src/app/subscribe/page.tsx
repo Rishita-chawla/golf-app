@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
 import { Card } from '@/components/ui/card';
@@ -43,27 +43,69 @@ const plans = [
 
 export default function SubscribePage() {
   const [loading, setLoading] = useState<string | null>(null);
+  const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+
+  // Load Razorpay script on mount
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => setRazorpayLoaded(true);
+    document.body.appendChild(script);
+
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
 
   const handleSubscribe = async (planId: string) => {
+    if (!razorpayLoaded) {
+      alert('Payment system is loading. Please try again.');
+      return;
+    }
+
     setLoading(planId);
 
-    const priceId = planId === 'monthly'
-      ? process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID
-      : process.env.NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID;
+    const planId_ = planId === 'monthly'
+      ? process.env.NEXT_PUBLIC_RAZORPAY_MONTHLY_PLAN_ID
+      : process.env.NEXT_PUBLIC_RAZORPAY_YEARLY_PLAN_ID;
 
-    const response = await fetch('/api/stripe/checkout', {
+    const response = await fetch('/api/razorpay/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ priceId, plan: planId }),
+      body: JSON.stringify({ planId: planId_, plan: planId }),
     });
 
     const data = await response.json();
 
-    if (data.url) {
-      window.location.href = data.url;
-    } else {
+    if (!data.subscriptionId || !data.keyId) {
       setLoading(null);
+      alert(data.error || 'Failed to initiate subscription');
+      return;
     }
+
+    // Open Razorpay checkout
+    const options: any = {
+      key: data.keyId,
+      subscription_id: data.subscriptionId,
+      name: 'Golf Draw',
+      description: `${planId === 'monthly' ? 'Monthly' : 'Yearly'} Subscription`,
+      callback_url: `${window.location.origin}/api/razorpay/callback`,
+      theme: {
+        color: '#059669',
+      },
+    };
+
+    const razorpay = (window as any).Razorpay;
+    const checkout = new razorpay(options);
+
+    checkout.on('payment.failed', () => {
+      setLoading(null);
+    });
+
+    checkout.open();
   };
 
   return (
